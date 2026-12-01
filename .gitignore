@@ -1,0 +1,3 @@
+# Logos enviadas pelas lojas (não vão para o git)
+public/uploads/logos/*
+!public/uploads/logos/.gitkeep

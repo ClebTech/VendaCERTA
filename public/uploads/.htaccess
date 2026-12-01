@@ -1,0 +1,3 @@
+# Pasta de arquivos enviados pelos usuários: nunca executa PHP aqui
+php_flag engine off
+Options -Indexes

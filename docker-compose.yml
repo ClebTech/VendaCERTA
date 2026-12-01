@@ -1,20 +1,49 @@
-version: '3.8'
-
 services:
   db:
     image: mysql:8.0
     container_name: vendacerta_db
     restart: always
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: vendacerta
+      TZ: America/Sao_Paulo
     ports:
-      - "3306:3306"
+      - "3307:3306"   # 3307 no seu computador, para não brigar com outro MySQL instalado
     volumes:
       # Isso faz com que o MySQL rode o seu script SQL automaticamente na primeira vez
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      # Dados de teste (usuários e loja de exemplo)
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
       # Salva os dados no computador para não perder quando o docker desligar
       - mysql_data:/var/lib/mysql
+
+  app:
+    build: ./docker/php
+    container_name: vendacerta_app
+    restart: always
+    depends_on:
+      - db
+    environment:
+      DB_HOST: db
+      DB_NAME: vendacerta
+      DB_USER: root
+      DB_PASS: root
+    ports:
+      - "8080:80"
+    volumes:
+      # O código do projeto fica ligado ao container: salvou o arquivo, é só recarregar a página
+      - ./:/var/www/html
+
+  # Túnel da Cloudflare: deixa o sistema acessível pela internet para testes.
+  # Só liga pelo arquivo VendaCerta_online.bat (perfil "online"); o "docker compose up" normal não liga.
+  tunel:
+    image: cloudflare/cloudflared:latest
+    container_name: vendacerta_tunel
+    profiles: ["online"]
+    command: tunnel --no-autoupdate --url http://app:80
+    depends_on:
+      - app
 
 volumes:
   mysql_data:
