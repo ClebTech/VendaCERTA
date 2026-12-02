@@ -1,7 +1,7 @@
 <?php
-// Detalhes de uma venda + ações do administrador (UC05 - Editar venda):
-//   - Pendente: editar, registrar quitação do crediário ou cancelar
-//   - Concluída: só cancelar (RN06)
+// Detalhes de uma venda + ações (UC05 - Editar venda):
+//   - Pendente: o administrador edita, quita ou cancela; o vendedor da venda pode registrar a quitação
+//   - Concluída: só o administrador pode cancelar (RN06)
 //   - Cancelada: nenhuma alteração
 // Cancelar devolve as peças ao estoque (RN14).
 
@@ -36,15 +36,17 @@ if (!$venda) {
     redirecionar('vendas.php');
 }
 
-// ===================== Ações (só administrador) =====================
+// ===================== Ações =====================
+// Quitação: administrador ou o próprio vendedor da venda (buscar_venda já garante que é dele).
+// Editar e cancelar: só administrador.
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validar_csrf();
-    if (!$ehAdmin) {
-        flash('erro', 'Somente o administrador pode alterar vendas.');
+    $acao = $_POST['acao'] ?? '';
+    if (!$ehAdmin && $acao !== 'quitar') {
+        flash('erro', 'Somente o administrador pode editar ou cancelar vendas.');
         redirecionar('venda.php?id=' . $id);
     }
-    $acao = $_POST['acao'] ?? '';
 
     // Registrar quitação: o cliente pagou o saldo do crediário (RN15)
     if ($acao === 'quitar' && $venda['status'] === 'Pendente') {
@@ -97,21 +99,25 @@ require __DIR__ . '/../includes/topo.php';
         <p><?= data_br($venda['data_venda'], true) ?> · vendedor(a) <?= e($venda['vendedor']) ?></p>
     </div>
 
-    <?php if ($ehAdmin && $venda['status'] !== 'Cancelada'): ?>
+    <?php if ($venda['status'] === 'Pendente' || ($ehAdmin && $venda['status'] === 'Concluída')): ?>
         <div class="cabecalho-acoes">
             <?php if ($venda['status'] === 'Pendente'): ?>
-                <a href="venda_nova.php?editar=<?= $id ?>" class="botao botao-contorno">Editar venda</a>
+                <?php if ($ehAdmin): ?>
+                    <a href="venda_nova.php?editar=<?= $id ?>" class="botao botao-contorno">Editar venda</a>
+                <?php endif; ?>
                 <form method="post" onsubmit="return confirm('Confirmar que o cliente pagou o saldo de <?= moeda($saldo) ?>?')">
                     <?= campo_csrf() ?>
                     <input type="hidden" name="acao" value="quitar">
                     <button type="submit" class="botao">Registrar quitação</button>
                 </form>
             <?php endif; ?>
+            <?php if ($ehAdmin): ?>
             <form method="post" onsubmit="return confirm('Cancelar esta venda? As peças voltam para o estoque e isso não pode ser desfeito.')">
                 <?= campo_csrf() ?>
                 <input type="hidden" name="acao" value="cancelar">
                 <button type="submit" class="botao botao-perigo">Cancelar venda</button>
             </form>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>
